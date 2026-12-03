@@ -44,7 +44,7 @@
     "rxjs": "^7.8.2"
   },
   "devDependencies": {
-    "@commitlint/cli": "^21.2.4",
+    "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.0.2",
     "@favware/cliff-jumper": "^6.1.0",
     "@eslint/eslintrc": "^3.3.7",
@@ -57,7 +57,7 @@
     "fastify": "^5.12.8",
     "@types/express": "^5.0.6",
     "@types/jest": "^30.0.0",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@types/node-fetch": "^3.0.2",
     "@types/sharp": "^0.32.0",
     "@types/supertest": "^7.2.1",
@@ -67,7 +67,7 @@
     "globals": "^17.14.0",
     "husky": "^9.1.7",
     "jest": "^30.5.2",
-    "lint-staged": "^17.6.2",
+    "lint-staged": "^17.6.3",
     "markdownlint": "^0.42.2",
     "markdownlint-cli": "^0.50.1",
     "prettier": "^3.10.1",
@@ -78,7 +78,7 @@
     "ts-node": "^10.9.2",
     "tsconfig-paths": "^4.2.0",
     "typescript": "^7.0.2",
-    "typescript-eslint": "^8.73.0"
+    "typescript-eslint": "^8.74.0"
   },
   "jest": {
     "moduleFileExtensions": [
