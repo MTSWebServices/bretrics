@@ -14,7 +14,7 @@ export const config = {
     prefix: process.env.BRETRICS_PREFIX,
     labels: process.env.BRETRICS_LABELS.split(","),
     eventLoopMonitoringPrecision: JSON.parse(
-        process.env.PROM_ELPRECISION
+        process.env.PROM_ELPRECISION,
     ) as number,
-    promPrefix: process.env.PROM_PREFIX
+    promPrefix: process.env.PROM_PREFIX,
 };

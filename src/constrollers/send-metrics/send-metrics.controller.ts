@@ -3,12 +3,12 @@ import {
     Body,
     Request,
     Controller,
-    Post
+    Post,
 } from "@nestjs/common";
-import { Request as ERequest } from "express";
-import { PrometheusService } from "./../../services/prometheus.service";
-import * as rawbody from "raw-body";
-import { IMetric } from "../../models/IMetric.interface";
+import type { Request as ERequest } from "express";
+import { PrometheusService } from "../../services/prometheus.service.js";
+import getRawBody from "raw-body";
+import type { IMetric } from "../../models/IMetric.interface.js";
 
 @Controller("send-metrics")
 export class SendMetricsController {
@@ -17,14 +17,13 @@ export class SendMetricsController {
     @Post("metrics")
     public async sendMetrics(
         @Body() body: Record<string, number | IMetric>,
-        @Request() request: ERequest
+        @Request() request: ERequest,
     ) {
         let metrics = body;
 
         // for send beacon methods as plain text
         if (request.readable) {
-            const raw = await rawbody(request);
-            const text = raw.toString().trim();
+            const text = await getRawBody(request, "utf-8");
             metrics = JSON.parse(text) as Record<string, number | IMetric>;
         }
 
@@ -32,7 +31,7 @@ export class SendMetricsController {
         // check body is empty
         if (metricNames.length === 0) {
             throw new BadRequestException(
-                "Body must have type Record<string, number> and not empty"
+                "Body must have type Record<string, number> and not empty",
             );
         }
 
@@ -52,7 +51,7 @@ export class SendMetricsController {
             } else {
                 const strValue = JSON.stringify(value);
                 throw new BadRequestException(
-                    `Body must have type Record<string, number | IMetric>, but property ${metricName} has type ${strValue}`
+                    `Body must have type Record<string, number | IMetric>, but property ${metricName} has type ${strValue}`,
                 );
             }
         }

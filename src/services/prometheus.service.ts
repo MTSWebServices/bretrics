@@ -1,11 +1,17 @@
-import { collectDefaultMetrics, Registry, Summary } from "prom-client";
-import { config } from "../config";
-import { IMetric } from "../models/IMetric.interface";
+import { Injectable, type OnModuleDestroy } from "@nestjs/common";
+import {
+    collectDefaultMetrics,
+    Registry,
+    Summary,
+} from "@prometheus-io/client";
+import { config } from "../config.js";
+import type { IMetric } from "../models/IMetric.interface.js";
 
-export class PrometheusService {
+@Injectable()
+export class PrometheusService implements OnModuleDestroy {
     public readonly register: Registry;
 
-    public readonly metrics: Map<string, Summary> = new Map();
+    public readonly metrics = new Map<string, Summary<string>>();
 
     public readonly timers: Map<string, NodeJS.Timeout> = new Map();
 
@@ -14,30 +20,37 @@ export class PrometheusService {
         collectDefaultMetrics({
             register: this.register,
             prefix: config.promPrefix,
-            eventLoopMonitoringPrecision: config.eventLoopMonitoringPrecision
+            eventLoopMonitoringPrecision: config.eventLoopMonitoringPrecision,
         });
+    }
+
+    public onModuleDestroy(): void {
+        for (const timer of this.timers.values()) {
+            clearTimeout(timer);
+        }
+        this.timers.clear();
     }
 
     public setMetrics(metrics: Record<string, number | IMetric>): void {
         const metricNames = Reflect.ownKeys(metrics) as string[];
         for (const metricName of metricNames) {
             // create metric
-            if (!this.metrics.has(metricName)) {
-                const summary = new Summary({
+            let summary = this.metrics.get(metricName);
+            if (!summary) {
+                summary = new Summary({
                     name: config.prefix + metricName,
                     help: config.prefix + metricName,
                     registers: [this.register],
                     percentiles: config.percentiles,
                     maxAgeSeconds: config.maxAgeSeconds,
                     ageBuckets: config.ageBuckets,
-                    labelNames: config.labels
+                    labelNames: config.labels,
                 });
 
                 this.metrics.set(metricName, summary);
             }
 
             // set metrics
-            const summary = this.metrics.get(metricName) as Summary;
             const metricValue = Reflect.get(metrics, metricName);
 
             if (typeof metricValue === "number") {
@@ -55,6 +68,7 @@ export class PrometheusService {
             const timerNum = setTimeout(() => {
                 this.register.removeSingleMetric(config.prefix + metricName);
                 this.metrics.delete(metricName);
+                this.timers.delete(metricName);
             }, config.maxAgeSeconds * 1000);
             this.timers.set(metricName, timerNum);
         }

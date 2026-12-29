@@ -1,15 +1,15 @@
-/* eslint-disable @typescript-eslint/no-unsafe-argument */
 import { Test, TestingModule } from "@nestjs/testing";
-import { INestApplication } from "@nestjs/common";
-import * as request from "supertest";
-import { AppModule } from "./../src/app.module";
+import type { INestApplication } from "@nestjs/common";
+import request from "supertest";
+import type { App } from "supertest/types.js";
+import { AppModule } from "../src/app.module.js";
 
 describe("AppController (e2e)", () => {
-    let app: INestApplication;
+    let app: INestApplication<App>;
 
     beforeEach(async () => {
         const moduleFixture: TestingModule = await Test.createTestingModule({
-            imports: [AppModule]
+            imports: [AppModule],
         }).compile();
 
         app = moduleFixture.createNestApplication();
@@ -18,7 +18,19 @@ describe("AppController (e2e)", () => {
 
     afterEach(async () => {
         await app.close();
-        jest.clearAllTimers();
+    });
+
+    it("accepts a text/plain beacon and exposes its value", async () => {
+        await request(app.getHttpServer())
+            .post("/send-metrics/metrics")
+            .type("text/plain")
+            .send(JSON.stringify({ beacon_e2e: 17 }))
+            .expect(201);
+
+        await request(app.getHttpServer())
+            .get("/metrics")
+            .expect(200)
+            .expect(/beacon_e2e_sum 17\n/);
     });
 
     it("/send-metrics/metrics (POST) + /metrics (GET)", async () => {
@@ -47,8 +59,8 @@ describe("AppController (e2e)", () => {
         const payload = {
             [metricName]: {
                 value: metricValue,
-                labels
-            }
+                labels,
+            },
         };
         await request(app.getHttpServer())
             .post("/send-metrics/metrics")

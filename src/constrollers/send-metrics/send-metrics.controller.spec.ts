@@ -1,31 +1,30 @@
 import { Test, TestingModule } from "@nestjs/testing";
 import { BadRequestException } from "@nestjs/common";
-import { PrometheusService } from "../../services/prometheus.service";
-import { SendMetricsController } from "./send-metrics.controller";
-import * as rawbody from "raw-body";
-import { Request as ExpressRequest } from "express";
-jest.mock("raw-body");
+import { Readable } from "node:stream";
+import { PrometheusService } from "../../services/prometheus.service.js";
+import { SendMetricsController } from "./send-metrics.controller.js";
+import type { Request as ExpressRequest } from "express";
 
 describe("SendMetricsController", () => {
     let appController: SendMetricsController;
 
-    let prometheusService: PrometheusService;
+    const setMetrics = vi.fn<PrometheusService["setMetrics"]>();
 
     beforeEach(async () => {
+        setMetrics.mockClear();
         const moduleRef: TestingModule = await Test.createTestingModule({
             controllers: [SendMetricsController],
             providers: [
                 {
                     provide: PrometheusService,
-                    useValue: { setMetrics: jest.fn() }
-                }
-            ]
+                    useValue: { setMetrics },
+                },
+            ],
         }).compile();
 
         appController = moduleRef.get<SendMetricsController>(
-            SendMetricsController
+            SendMetricsController,
         );
-        prometheusService = moduleRef.get<PrometheusService>(PrometheusService);
     });
 
     describe("sendMetrics", () => {
@@ -33,15 +32,14 @@ describe("SendMetricsController", () => {
             const body = { test: 123 };
             const req = { readable: false } as unknown as ExpressRequest;
             await appController.sendMetrics(body, req);
-            // eslint-disable-next-line @typescript-eslint/unbound-method
-            expect(prometheusService.setMetrics).toHaveBeenCalledWith(body);
+            expect(setMetrics).toHaveBeenCalledWith(body);
         });
 
         it("should throw BadRequestException if body is empty", async () => {
             const body = {};
             const req = { readable: false } as unknown as ExpressRequest;
             await expect(appController.sendMetrics(body, req)).rejects.toThrow(
-                BadRequestException
+                BadRequestException,
             );
         });
 
@@ -52,33 +50,17 @@ describe("SendMetricsController", () => {
             >;
             const req = { readable: false } as unknown as ExpressRequest;
             await expect(appController.sendMetrics(body, req)).rejects.toThrow(
-                BadRequestException
+                BadRequestException,
             );
         });
 
         it("should parse raw body if request.readable is true", async () => {
             const metrics = { test: 42 };
-            const req = {
-                readable: true,
-                on: jest.fn(),
-                once: jest.fn(),
-                removeListener: jest.fn(),
-                listeners: jest.fn(),
-                emit: jest.fn(),
-                pipe: jest.fn(),
-                resume: jest.fn(),
-                setEncoding: jest.fn(),
-                read: jest.fn(),
-                _readableState: { ended: true },
-                _events: {},
-                _eventsCount: 0
-            } as unknown as ExpressRequest;
-            (rawbody as unknown as jest.Mock).mockResolvedValue(
-                Buffer.from(JSON.stringify(metrics))
-            );
+            const req = Readable.from([
+                Buffer.from(JSON.stringify(metrics)),
+            ]) as ExpressRequest;
             await appController.sendMetrics({}, req);
-            // eslint-disable-next-line @typescript-eslint/unbound-method
-            expect(prometheusService.setMetrics).toHaveBeenCalledWith(metrics);
+            expect(setMetrics).toHaveBeenCalledWith(metrics);
         });
     });
 });

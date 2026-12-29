@@ -1,5 +1,5 @@
-import { LoggerService } from "@nestjs/common";
-import { LogLevels } from "../enums/LogLevels";
+import type { LoggerService } from "@nestjs/common";
+import { LogLevels } from "../enums/LogLevels.js";
 
 export class JsonLogger implements LoggerService {
     /**
@@ -40,7 +40,7 @@ export class JsonLogger implements LoggerService {
     public extraLogs(
         message: any,
         level: LogLevels,
-        extraProps: object = {}
+        extraProps: object = {},
     ): void {
         this.writeJson(message, level, extraProps);
     }
@@ -48,7 +48,7 @@ export class JsonLogger implements LoggerService {
     private writeJson(
         message: any,
         level: LogLevels,
-        extraProps: object = {}
+        extraProps: object = {},
     ): void {
         console.log(
             JSON.stringify({
@@ -56,8 +56,8 @@ export class JsonLogger implements LoggerService {
                 ...extraProps,
                 time: Date.now(),
                 level: level,
-                service: "front-logs"
-            })
+                service: "front-logs",
+            }),
         );
     }
 }

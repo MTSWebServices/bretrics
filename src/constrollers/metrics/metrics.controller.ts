@@ -1,6 +1,6 @@
 import { Controller, Response, Get } from "@nestjs/common";
-import { Response as EResponse } from "express";
-import { PrometheusService } from "./../../services/prometheus.service";
+import type { Response as EResponse } from "express";
+import { PrometheusService } from "../../services/prometheus.service.js";
 
 @Controller("metrics")
 export class MetricsController {

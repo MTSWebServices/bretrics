@@ -1,11 +1,11 @@
 import { NestFactory } from "@nestjs/core";
-import { AppModule } from "./app.module";
-import { JsonLogger } from "./services/json-logger.service";
+import { AppModule } from "./app.module.js";
+import { JsonLogger } from "./services/json-logger.service.js";
 
 async function bootstrap() {
     const app = await NestFactory.create(AppModule, {
-        logger: new JsonLogger()
+        logger: new JsonLogger(),
     });
     await app.listen(3000);
 }
-bootstrap();
+await bootstrap();

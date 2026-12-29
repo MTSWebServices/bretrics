@@ -1,19 +1,18 @@
-FROM node:25-alpine AS build
+FROM node:26-alpine AS build
 
 WORKDIR /app
 
-COPY package*.json tsconfig*.json nest-cli.json eslint.config.mjs ./
+COPY package*.json tsconfig*.json nest-cli.json vitest.config*.ts ./
 RUN npm ci
 
 COPY ./src ./src
 COPY ./test ./test
 
-# RUN npm run test
 RUN npm run test:e2e
 RUN npm run build
 
 
-FROM node:25-alpine AS production
+FROM node:26-alpine AS production
 
 ARG NODE_ENV=production
 ENV NODE_ENV=${NODE_ENV}
