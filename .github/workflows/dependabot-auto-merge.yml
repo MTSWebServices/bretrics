@@ -1,18 +1,26 @@
 name: Dependabot Auto-merge
 
 on:
-  pull_request:
+  # Metadata only: never check out or execute PR code in this privileged workflow.
+  pull_request_target:
+    branches: [ main ]
     types: [opened, synchronize, reopened]
 
 permissions:
+  actions: read
+  checks: read
   contents: write
   pull-requests: write
+  statuses: read
 
 jobs:
   enable-auto-merge:
     runs-on: ubuntu-latest
-    # Срабатывает ТОЛЬКО для Dependabot PR
-    if: github.actor == 'dependabot[bot]'
+    timeout-minutes: 30
+    if: >-
+      github.actor == 'dependabot[bot]' &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
 
     steps:
       - name: Dependabot metadata
@@ -21,22 +29,12 @@ jobs:
         with:
           github-token: "${{ secrets.GITHUB_TOKEN }}"
 
-      - name: Wait for test completion
-        uses: lewagon/wait-on-check-action@v1.6.0
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          check-name: 'test'
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
-          wait-interval: 10
-
-      - name: Approve PR
-        run: gh pr review --approve "$PR_URL"
+      - name: Auto-merge patch updates only after required checks pass
+        if: steps.metadata.outputs.update-type == 'version-update:semver-patch'
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Merge PR
-        run: gh pr merge --squash "$PR_URL"
-        env:
-          PR_URL: ${{ github.event.pull_request.html_url }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh pr checks "$PR_URL" --required --watch --fail-fast
+          gh pr merge "$PR_URL" --auto --squash --match-head-commit "$HEAD_SHA"

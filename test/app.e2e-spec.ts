@@ -1,80 +1,91 @@
-import { Test, TestingModule } from "@nestjs/testing";
-import type { INestApplication } from "@nestjs/common";
 import request from "supertest";
-import type { App } from "supertest/types.js";
-import { AppModule } from "../src/app.module.js";
+import { createApp } from "../src/app.js";
 
-describe("AppController (e2e)", () => {
-    let app: INestApplication<App>;
+describe("Bretrics HTTP API", () => {
+    let app: Awaited<ReturnType<typeof createApp>>;
+    const endpoint = "/send-metrics/metrics";
+    const http = () => request(app.getHttpServer());
 
     beforeEach(async () => {
-        const moduleFixture: TestingModule = await Test.createTestingModule({
-            imports: [AppModule],
-        }).compile();
-
-        app = moduleFixture.createNestApplication();
+        vi.stubEnv("BRETRICS_BODY_LIMIT_BYTES", "1024");
+        app = await createApp(false);
         await app.init();
     });
-
     afterEach(async () => {
+        vi.unstubAllEnvs();
         await app.close();
     });
 
-    it("accepts a text/plain beacon and exposes its value", async () => {
-        await request(app.getHttpServer())
-            .post("/send-metrics/metrics")
-            .type("text/plain")
-            .send(JSON.stringify({ beacon_e2e: 17 }))
+    it("exports both beacon and JSON samples with the correct units and content type", async () => {
+        await http()
+            .post(endpoint)
+            .type("text/plain; charset=UTF-8")
+            .send(JSON.stringify({ lcp: 100, cls: 0.1 }))
             .expect(201);
-
-        await request(app.getHttpServer())
+        await http()
+            .post(endpoint)
+            .send({
+                lcp: 125,
+                fcp: {
+                    value: 35,
+                    labels: { path: "/test", device_type: "mobile" },
+                },
+            })
+            .expect(201);
+        const { text } = await http()
             .get("/metrics")
             .expect(200)
-            .expect(/beacon_e2e_sum 17\n/);
+            .expect("Content-Type", /^text\/plain; version=0.0.4/);
+        expect(text).toContain("bretrics_lcp_sum 225\n");
+        expect(text).toContain("bretrics_lcp_count 2\n");
+        expect(text).toContain("bretrics_cls_sum 0.1\n");
+        expect(text).toMatch(
+            /bretrics_fcp_sum\{(?=[^}]*path="\/test")(?=[^}]*device_type="mobile")[^}]*\} 35\n/,
+        );
+        expect(text).toContain("bretrics_internal_requests_total 2\n");
+        expect(text).toContain("bretrics_internal_observations_total 4\n");
     });
 
-    it("/send-metrics/metrics (POST) + /metrics (GET)", async () => {
-        // 1. Отправляем метрику
-        const metricName = "test_metric_e2e";
-        const metricValue = 42;
-        await request(app.getHttpServer())
-            .post("/send-metrics/metrics")
-            .send({ [metricName]: metricValue })
-            .expect(201); // NestJS по умолчанию возвращает 201 для POST
-
-        // 2. Получаем метрики
-        const res = await request(app.getHttpServer())
-            .get("/metrics")
-            .expect(200);
-
-        // 3. Проверяем, что наша метрика есть в ответе
-        expect(res.text).toContain(metricName);
+    it.each([
+        {},
+        [1, 2],
+        { lcp: "1" },
+        { lcp: 1, fcp: { value: 2, labels: { route: "/" } } },
+        { lcp: 1, "bad name": 0 },
+        { lcp: 1, internal_requests_total: 1 },
+        { lcp: 1, lcp_sum: 3 },
+    ])("rejects %j without storing any part of the batch", async (body) => {
+        await http().post(endpoint).send(body).expect(400);
+        const { text } = await http().get("/metrics").expect(200);
+        expect(text).not.toContain("bretrics_lcp");
+        expect(text).toContain("bretrics_internal_active_metrics 0\n");
+        expect(text).toContain("bretrics_internal_rejected_total 1\n");
+        expect(text).toContain("bretrics_internal_observations_total 0\n");
     });
 
-    it("/send-metrics/metrics (POST, IMetric) + /metrics (GET)", async () => {
-        // 1. Отправляем метрику в формате IMetric (value + labels)
-        const metricName = "test_metric_imetric_e2e";
-        const metricValue = 123;
-        const labels = { path: "/test", device_type: "e2e" };
-        const payload = {
-            [metricName]: {
-                value: metricValue,
-                labels,
-            },
-        };
-        await request(app.getHttpServer())
-            .post("/send-metrics/metrics")
-            .send(payload)
-            .expect(201);
+    it.each(["text/plain", "application/json"])(
+        "maps invalid and oversized %s requests to client errors",
+        async (type) => {
+            await http().post(endpoint).type(type).send("not JSON").expect(400);
+            await http()
+                .post(endpoint)
+                .type(type)
+                .send(" ".repeat(1025))
+                .expect(413);
+            await http().post(endpoint).type(type).send("").expect(400);
+            await http()
+                .post(endpoint)
+                .type("application/xml")
+                .send("<data/>")
+                .expect(415);
+            const { text } = await http().get("/metrics").expect(200);
+            expect(text).toContain("bretrics_internal_rejected_total 4\n");
+        },
+    );
 
-        // 2. Получаем метрики
-        const res = await request(app.getHttpServer())
-            .get("/metrics")
-            .expect(200);
-
-        // 3. Проверяем, что метрика и лейблы есть в ответе
-        expect(res.text).toContain(metricName);
-        expect(res.text).toContain('path="/test"');
-        expect(res.text).toContain('device_type="e2e"');
+    it("returns healthy responses without exposing metric data", async () => {
+        for (const probe of ["live", "ready"]) {
+            await http().get(`/health/${probe}`).expect(200, { status: "ok" });
+        }
     });
 });

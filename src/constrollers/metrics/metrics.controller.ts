@@ -8,10 +8,8 @@ export class MetricsController {
 
     @Get()
     public async getMetrics(@Response() response: EResponse) {
-        const register = this.prometheusService.register;
-
         return response
-            .set("Content-Type", register.contentType)
-            .send(await register.metrics());
+            .set("Content-Type", this.prometheusService.contentType)
+            .send(await this.prometheusService.scrape());
     }
 }

@@ -43,8 +43,7 @@ Enhancement suggestions are welcome! Please provide:
 
 ### Prerequisites
 
-- Node.js (latest LTS version recommended)
-- npm or pnpm
+- Node.js 26 and npm (use the committed lockfile)
 
 ### Setup Steps
 
@@ -54,7 +53,10 @@ git clone https://github.com/YOUR_USERNAME/bretrics.git
 cd bretrics
 
 # Install dependencies
-npm install
+npm ci
+
+# Optional local pre-commit and commit-msg checks (Husky)
+npm run hooks:install
 
 # Run tests
 npm test
@@ -62,11 +64,11 @@ npm test
 
 ## Coding Standards
 
-This project uses ESLint and follows NestJS best practices. Key principles:
+Use `npm run format` for Prettier and `npm run lint` for formatting and type-aware Oxlint checks.
 
 ### Code Style
 
-- **Line length**: Maximum 120 characters
+- **Line length**: Prettier's default print width (80)
 - **Indentation**: 4 spaces
 - **Quotes**: Use double quotes `"` or template literals `` ` ``
 - **Semicolons**: Always use semicolons
@@ -93,7 +95,7 @@ const message = 'Hello ' + name;
 Follow [Conventional Commits](https://www.conventionalcommits.org/):
 
 ```bash
-feat: add support for new ESLint rule
+feat: expose service health endpoints
 fix: correct TypeScript configuration issue
 docs: update README with new examples
 chore: upgrade dependencies
@@ -107,8 +109,9 @@ Before submitting your PR:
 # Run linter
 npm run lint
 
-# Run tests
-npm test
+# Check types and run unit tests with coverage
+npm run typecheck
+npm run test:cov
 
 # Run e2e tests
 npm run test:e2e
@@ -119,6 +122,13 @@ npm audit
 
 All tests must pass before your PR can be merged.
 
+Coverage thresholds are 85% for statements, lines and functions, and 80% for branches.
+Run `npm run test:load` separately for a short local benchmark. It builds the app and uses an ephemeral loopback
+port, eight writers, 64 route values and a three-second TTL. No deployed service is contacted.
+It prints JSON for single JSON, labeled batch, text beacon, concurrent scraping and sustained load phases.
+The final phase checks that user series expire. Memory, GC and event-loop measurements include the in-process
+client. This is a regression check, not a capacity guarantee or a long-running leak test.
+
 ## Review Process
 
 1. **Automated checks** run on every PR (tests, linting, security)
@@ -128,13 +138,11 @@ All tests must pass before your PR can be merged.
 
 ## Release Process
 
-Releases are automated:
-
-1. Maintainer merges PR to `main`
-2. Version is bumped automatically
-3. Changelog is generated
-4. Docker image is published
-5. GitHub release is created
+GitHub Actions validates `main`, prepares the release commit, changelog and tag locally and builds the image.
+Only after a successful build does it push the commit and tag together, then publish the Docker image.
+Scheduled rebuilds refresh `latest` from a release tag without bumping the version.
+Dependabot auto-merge is limited to patch updates and requires repository auto-merge and required checks.
+Minor and major upgrades require review.
 
 ## Questions?
 

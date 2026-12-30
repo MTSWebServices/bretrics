@@ -6,6 +6,14 @@ export default defineConfig({
         globals: true,
         root: "./",
         include: ["**/*.spec.ts"],
-        coverage: { include: ["src/**/*.ts"] },
+        coverage: {
+            include: ["src/**/*.ts"],
+            thresholds: {
+                lines: 85,
+                functions: 85,
+                statements: 85,
+                branches: 80,
+            },
+        },
     },
 });

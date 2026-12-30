@@ -1,4 +1,5 @@
 export interface IMetric {
+    name: string;
     value: number;
-    labels: Record<string, string | number>;
+    labels: Record<string, string>;
 }

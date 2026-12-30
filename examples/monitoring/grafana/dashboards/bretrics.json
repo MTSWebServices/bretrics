@@ -1,0 +1,93 @@
+{
+  "uid": "bretrics",
+  "title": "Bretrics",
+  "schemaVersion": 39,
+  "editable": false,
+  "refresh": "15s",
+  "time": { "from": "now-30m", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Prometheus scrape",
+      "type": "stat",
+      "gridPos": { "x": 0, "y": 0, "w": 8, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "up{job=\"bretrics\"}", "instant": true }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": { "text": "Down", "color": "red" },
+                "1": { "text": "Up", "color": "green" }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": { "textMode": "value" }
+    },
+    {
+      "id": 2,
+      "title": "Active series",
+      "type": "stat",
+      "gridPos": { "x": 8, "y": 0, "w": 16, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "bretrics_internal_active_metrics{job=\"bretrics\"}",
+          "legendFormat": "Metrics",
+          "instant": true
+        },
+        {
+          "refId": "B",
+          "expr": "bretrics_internal_active_label_sets{job=\"bretrics\"}",
+          "legendFormat": "Label sets",
+          "instant": true
+        }
+      ],
+      "options": { "textMode": "value_and_name", "colorMode": "none" }
+    },
+    {
+      "id": 3,
+      "title": "Largest Contentful Paint (p75)",
+      "description": "One series per label set. Send lcp values in milliseconds to populate this panel.",
+      "type": "timeseries",
+      "gridPos": { "x": 0, "y": 4, "w": 12, "h": 9 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "bretrics_lcp{job=\"bretrics\",quantile=\"0.75\"}",
+          "legendFormat": "{{path}} {{device_type}}"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "ms", "min": 0 }, "overrides": [] }
+    },
+    {
+      "id": 4,
+      "title": "Ingestion rates",
+      "type": "timeseries",
+      "gridPos": { "x": 12, "y": 4, "w": 12, "h": 9 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(bretrics_internal_requests_total{job=\"bretrics\"}[$__rate_interval]))",
+          "legendFormat": "Requests"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(rate(bretrics_internal_rejected_total{job=\"bretrics\"}[$__rate_interval]))",
+          "legendFormat": "Rejections"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "ops", "min": 0 }, "overrides": [] }
+    }
+  ]
+}

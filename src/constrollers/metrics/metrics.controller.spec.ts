@@ -1,80 +1,29 @@
-import { Test, TestingModule } from "@nestjs/testing";
-import { MetricsController } from "./metrics.controller.js";
 import type { Response } from "express";
+import { Test } from "@nestjs/testing";
 import { PrometheusService } from "../../services/prometheus.service.js";
+import { MetricsController } from "./metrics.controller.js";
 
-describe("MetricsController", () => {
-    let appController: MetricsController;
-
-    beforeEach(async () => {
-        const mockRegister = {
-            contentType: "text/plain; version=0.0.4; charset=utf-8",
-            metrics: vi.fn()
-                .mockResolvedValue(`# HELP process_cpu_user_seconds_total
-            # TYPE process_cpu_user_seconds_total counter
-            process_cpu_user_seconds_total 1\n# HELP process_cpu_system_seconds_total\n# TYPE process_cpu_system_seconds_total counter\nprocess_cpu_system_seconds_total 2\n# HELP process_resident_memory_bytes\n# TYPE process_resident_memory_bytes gauge\nprocess_resident_memory_bytes 3\n# HELP nodejs_heap_size_total_bytes\n# TYPE nodejs_heap_size_total_bytes gauge\nnodejs_heap_size_total_bytes 4\n# HELP nodejs_heap_size_used_bytes\n# TYPE nodejs_heap_size_used_bytes gauge\nnodejs_heap_size_used_bytes 5`),
-        };
-
-        const app: TestingModule = await Test.createTestingModule({
-            controllers: [MetricsController],
-            providers: [
-                {
-                    provide: PrometheusService,
-                    useValue: { register: mockRegister },
-                },
-            ],
-        }).compile();
-
-        appController = app.get<MetricsController>(MetricsController);
-    });
-
-    describe("getMetrics", () => {
-        it("should return metrics with correct content type and response", async () => {
-            const mockSet = vi.fn().mockReturnThis();
-            const mockSend = vi.fn().mockReturnThis();
-            const mockResponse = {
-                set: mockSet,
-                send: mockSend,
-            } as unknown as Response;
-
-            const result = await appController.getMetrics(mockResponse);
-
-            // Check that response methods are called correctly
-            expect(mockSet).toHaveBeenCalledTimes(1);
-            expect(mockSet).toHaveBeenCalledWith(
-                "Content-Type",
-                expect.stringContaining("text/plain"),
-            );
-
-            expect(mockSend).toHaveBeenCalledTimes(1);
-
-            // Check that result contains Prometheus metrics
-            expect(mockSend).toHaveBeenCalledWith(
-                expect.stringContaining("# HELP"),
-            );
-            expect(mockSend).toHaveBeenCalledWith(
-                expect.stringContaining("# TYPE"),
-            );
-
-            // Check that metrics contain CPU and RAM consumption values
-            expect(mockSend).toHaveBeenCalledWith(
-                expect.stringContaining("process_cpu_user_seconds_total"),
-            );
-            expect(mockSend).toHaveBeenCalledWith(
-                expect.stringContaining("process_cpu_system_seconds_total"),
-            );
-            expect(mockSend).toHaveBeenCalledWith(
-                expect.stringContaining("process_resident_memory_bytes"),
-            );
-            expect(mockSend).toHaveBeenCalledWith(
-                expect.stringContaining("nodejs_heap_size_total_bytes"),
-            );
-            expect(mockSend).toHaveBeenCalledWith(
-                expect.stringContaining("nodejs_heap_size_used_bytes"),
-            );
-
-            // Check method result
-            expect(result).toBe(mockResponse);
-        });
-    });
+it("serves the service output with its Prometheus content type", async () => {
+    const service = {
+        contentType: "text/plain; version=0.0.4; charset=utf-8",
+        scrape: vi.fn().mockResolvedValue("example 7\n"),
+    };
+    const moduleRef = await Test.createTestingModule({
+        controllers: [MetricsController],
+        providers: [{ provide: PrometheusService, useValue: service }],
+    }).compile();
+    const response = {
+        set: vi.fn().mockReturnThis(),
+        send: vi.fn().mockReturnThis(),
+    };
+    await moduleRef
+        .get(MetricsController)
+        .getMetrics(response as unknown as Response);
+    expect(service.scrape).toHaveBeenCalledOnce();
+    expect(response.set).toHaveBeenCalledWith(
+        "Content-Type",
+        service.contentType,
+    );
+    expect(response.send).toHaveBeenCalledWith("example 7\n");
+    await moduleRef.close();
 });

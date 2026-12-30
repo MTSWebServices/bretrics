@@ -1,40 +1,40 @@
-name: Test Pull Request
+name: CI
 
 on:
   pull_request:
     branches: [ main ]
-    types: [ opened, synchronize, reopened ]
+  workflow_call:
 
 permissions:
   contents: read
-  pull-requests: read
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
-          fetch-depth: 0
-          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 'latest'
+          node-version: 26
           cache: 'npm'
 
       - name: Install dependencies
         run: npm ci
 
-      - name: Run linter tests
-        run: npm run test
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test:cov
+      - run: npm run test:e2e
+      - run: npm audit --omit=dev --audit-level=high
 
-      - name: Check for security vulnerabilities
-        run: npm audit --production
-        continue-on-error: true
-
-      - name: Verify Docker image can be built
+      # Releases build the production image after preparing the version locally.
+      - name: Build production image
+        if: github.event_name == 'pull_request'
         run: docker build -t bretrics:test .
