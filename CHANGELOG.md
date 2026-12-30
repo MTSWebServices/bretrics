@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.3.2] - 2026-12-30
+
+### 🐛 Bug Fixes
+
+- *(ci)* Run Dependabot on pull_request and update pinned minimatch
+
 ## [1.3.1] - 2026-12-30
 
 ### ⚙️ Miscellaneous Tasks
