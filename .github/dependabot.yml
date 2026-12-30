@@ -55,6 +55,10 @@ updates:
       interval: "weekly"
       day: "thursday"
       time: "09:00"
+    groups:
+      actions:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
     commit-message:
       prefix: "ci"
       include: "scope"
