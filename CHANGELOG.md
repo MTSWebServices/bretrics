@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.3.1] - 2026-12-30
+
+### ⚙️ Miscellaneous Tasks
+
+- Group Dependabot updates and require passing checks before merging
+
 ## [1.3.0] - 2026-12-30
 
 ### 🚀 Features
